@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Gia hạn hợp đồng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC4.3 Gia hạn hợp đồng -->
+  <a class="back" href="hop-dong.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1 id="title">Gia hạn hợp đồng</h1></div>
+  <form id="f" novalidate>
+    <div class="cols" style="grid-template-columns:1fr 1.8fr">
+      <div class="card" style="min-height:300px"><h3>Thông tin hợp đồng hiện tại</h3><div class="info" id="info" style="gap:20px"></div>
+        <p style="font-size:12px;font-weight:600;color:#1F8A5B;margin:22px 0 0" id="baoTra"></p></div>
+      <div class="card" style="min-height:300px"><h3>Thông tin gia hạn</h3>
+        <div class="field" style="margin-bottom:22px"><label>Ngày bắt đầu đợt gia hạn</label><input class="input" id="batDau" readonly></div>
+        <div class="field" style="margin-bottom:14px"><label>Thời hạn gia hạn</label>
+          <div class="toggle"><button type="button" data-m="3">3 tháng</button><button type="button" data-m="6">6 tháng</button><button type="button" data-m="12">1 năm</button></div></div>
+        <div class="field"><label for="ngayMoi">Ngày kết thúc mới</label><input class="input" type="date" id="ngayMoi" required></div>
+      </div>
+    </div>
+    <div class="actions-bar" style="margin-top:0"><a class="btn" href="hop-dong.html">Hủy</a><button class="btn btn-primary" type="submit" style="min-width:110px">Lưu</button></div>
+  </form>
+  <div class="card" style="margin-top:22px"><h3>Lịch sử gia hạn</h3>
+    <table class="data plain"><thead><tr><th>STT</th><th>Ngày gia hạn</th><th>Ngày kết thúc cũ</th><th>Ngày kết thúc mới</th></tr></thead><tbody id="ls"></tbody></table></div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'hop-dong');
+  const h = Biz.hopDong(qs('id'));
+  if (!h || !Biz.giaHanDuoc(h)) location.href = 'hop-dong.html';   // chỉ HĐ sắp hết hạn / quá hạn, chưa báo trả
+  const n = Biz.nguoiThue(h.nguoiThueId);
+  $('#title').textContent = 'Gia hạn hợp đồng — ' + Biz.soPhong(h.phongId);
+
+  function ve() {
+    $('#info').innerHTML = item('Họ tên', n.hoTen) + item('Số phòng', Biz.soPhong(h.phongId)) + item('Ngày bắt đầu gốc', fmtDate(h.ngayBatDau)) +
+      item('Ngày kết thúc hiện tại', fmtDate(h.ngayKetThuc)) + item('Tiền cọc', fmtMoney(h.tienCoc));
+    $('#baoTra').textContent = h.ngayTraDuKien ? 'Đã ghi nhận báo trả phòng' : 'Chưa ghi nhận báo trả phòng';
+    $('#batDau').value = fmtDate(addDays(h.ngayKetThuc, 1));
+    $('#ls').innerHTML = h.lichSuGiaHan.map((g, i) => `<tr><td>${i + 1}</td><td>${fmtDate(g.ngay)}</td><td>${fmtDate(g.cu)}</td><td>${fmtDate(g.moi)}</td></tr>`).join('');
+  }
+  // Chọn nhanh 3 tháng / 6 tháng / 1 năm, tính từ ngày kết thúc hiện tại
+  const chon = m => { $$('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m == m)); $('#ngayMoi').value = addMonths(h.ngayKetThuc, Number(m)); };
+  $$('[data-m]').forEach(b => b.onclick = () => chon(b.dataset.m));
+  $('#ngayMoi').oninput = () => $$('[data-m]').forEach(b => b.classList.remove('on'));
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); clearErrs(e.target);
+    if (!checkRequired(e.target)) return;
+    const moi = $('#ngayMoi').value;
+    if (moi <= h.ngayKetThuc || moi <= todayISO()) return setErr('ngayMoi', 'Ngày kết thúc mới phải lớn hơn ngày kết thúc hiện tại và ngày hiện tại!');   // 4a
+    if (!await API.post(`/hop-dong/${h.id}/gia-han`, { ngayKetThucMoi: moi })) return;   // máy chủ lưu lịch sử gia hạn
+    ve(); chon(3);
+    Modal.alert('success', 'Gia hạn hợp đồng thành công!');
+  };
+  ve(); chon(3);
+</script>
+</body>
+</html>

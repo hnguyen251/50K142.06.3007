@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="login-page">
+  <!-- UC1 – Đăng nhập (người dùng không tự đăng ký) -->
+  <form class="login-card" id="loginForm" novalidate>
+    <div class="logo" id="logo"></div>
+    <h1>Hệ thống quản lý<br>cho thuê phòng trọ</h1>
+
+    <div class="field" style="margin-bottom:16px">
+      <label for="username">Tên đăng nhập<span class="req">*</span></label>
+      <input class="input" id="username" placeholder="Nhập tên đăng nhập" autocomplete="username">
+    </div>
+    <div class="field" style="margin-bottom:16px">
+      <label for="password">Mật khẩu<span class="req">*</span></label>
+      <div class="pw">
+        <input class="input" id="password" type="password" placeholder="Nhập mật khẩu" autocomplete="current-password">
+        <button type="button" id="togglePw" title="Hiện/ẩn mật khẩu"><i class="fa-regular fa-eye"></i></button>
+      </div>
+    </div>
+    <!-- Thông báo sai thông tin / bị khoá hiện phía trên nút Đăng nhập -->
+    <div class="err" id="loginErr" style="margin-bottom:10px"></div>
+    <button class="btn" type="submit">Đăng nhập</button>
+  </form>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    $('#logo').innerHTML = LOGO_SVG.replace('<svg ', '<svg width="58" height="68" ');
+    $('#togglePw').onclick = () => { const p = $('#password'); p.type = p.type === 'password' ? 'text' : 'password'; };
+
+    $('#loginForm').onsubmit = async e => {
+      e.preventDefault();
+      clearErrs(e.target); $('#loginErr').textContent = '';
+      const u = $('#username').value.trim(), p = $('#password').value;
+      // 4a: trường bắt buộc bỏ trống -> báo dưới từng ô, giữ dữ liệu đã nhập
+      let ok = true;
+      if (!u) ok = setErr('username', 'Không được để trống!');
+      if (!p) ok = setErr('password', 'Không được để trống!');
+      if (!ok) return;
+      // Gửi lên máy chủ kiểm tra (5a sai thông tin, 6a tài khoản bị khoá); thành công thì máy chủ tạo phiên đăng nhập
+      const kq = await API.post('/dang-nhap', { tenDangNhap: u, matKhau: p }, { traLoi: true, khongTaiLai: true, khongChuyenTrang: true });
+      if (!kq) return;
+      if (kq.loi) {
+        if (kq.truong) return setErr(kq.truong, kq.loi);
+        $('#loginErr').textContent = kq.loi; $('#password').value = ''; return;   // giữ tên đăng nhập, xoá mật khẩu
+      }
+      location.href = Auth.homeOf(kq.user);                                         // 7: mở trang chủ đúng vai trò
+    };
+  </script>
+</body>
+</html>

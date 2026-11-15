@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Thanh toán tiền phòng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>.qr { width: 140px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 11px; color: var(--text-sub); } .qr i { font-size: 96px; color: var(--text); }</style>
+</head>
+<body>
+<main class="main">
+  <!-- UC10 – Thanh toán tiền phòng: chuyển khoản và gửi minh chứng -->
+  <a class="back" href="thanh-toan.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Thanh toán tiền phòng</h1></div>
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+    <div><div style="display:flex;gap:10px;align-items:center"><b style="font-size:18px" id="kyTitle"></b><span id="kyPills"></span></div>
+      <small class="hint" id="kySub"></small></div>
+    <div style="text-align:right"><small class="hint" style="font-size:13px">Số tiền còn phải thanh toán</small><div class="total-box" style="color:var(--text);font-size:24px" id="conThieu"></div></div>
+  </div>
+  <form id="f" novalidate>
+    <div class="cols">
+      <div class="card"><h3 style="color:var(--text)">Thông tin chuyển khoản</h3>
+        <div class="field" style="margin-bottom:12px"><label>Ngân hàng</label><input class="input" id="nganHang" readonly></div>
+        <div class="grid-2" style="margin-bottom:12px"><div class="field"><label>Số tài khoản</label><input class="input" id="stk" readonly></div>
+          <div class="field"><label>Chủ tài khoản</label><input class="input" id="chuTk" readonly></div></div>
+        <div class="field" style="margin-bottom:14px"><label>Nội dung chuyển khoản</label><input class="input" id="noiDung" readonly></div>
+        <div style="display:flex;gap:18px;align-items:center"><div class="qr"><i class="fa-solid fa-qrcode"></i><br>QR minh hoạ</div>
+          <p class="hint" style="font-size:13px">Chuyển tiền bằng ứng dụng ngân hàng của bạn, sau đó khai báo và tải ảnh minh chứng.</p></div>
+      </div>
+      <div class="card"><h3 style="color:var(--text)">Thông tin đã chuyển</h3>
+        <p class="hint" style="margin-top:-6px" id="nguoi"></p>
+        <div class="field" style="margin-bottom:16px"><label for="soTien">Số tiền đã chuyển<span class="req">*</span></label>
+          <div class="suffix"><input class="input" id="soTien" placeholder="Nhập số tiền đã chuyển" required><em>VNĐ</em></div><span class="hint" id="soTienHint"></span></div>
+        <div class="field"><label for="anh">Ảnh minh chứng chuyển khoản<span class="req">*</span></label>
+          <div class="upload" id="upload"></div><input type="file" id="anh" accept=".jpg,.jpeg,.png" hidden></div>
+      </div>
+    </div>
+    <div class="actions-bar"><button class="btn btn-primary" type="submit">Gửi thanh toán</button><a class="btn" href="thanh-toan.html">Hủy</a></div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['NGUOI_THUE']);
+  renderLayout(user, 'thanh-toan');
+  moneyInput($('#soTien'));
+  const p = DB.find('phieuThu', qs('id')), h = p && Biz.hopDong(p.hopDongId);
+  // Chỉ thanh toán phiếu của chính mình, còn nợ và không có khoản đang chờ xác nhận
+  if (!h || h.nguoiThueId !== user.nguoiThueId || Biz.conThieu(p) <= 0 || Biz.lanChoXacNhan(p)) location.href = 'thanh-toan.html';
+  const n = Biz.nguoiThue(user.nguoiThueId), cd = DB.data.caiDat, thieu = Biz.conThieu(p);
+  $('#soTien').value = thieu.toLocaleString('vi-VN');
+
+  $('#kyTitle').textContent = `${p.ky} • ${h.ma}`;
+  $('#kyPills').innerHTML = pill(Biz.trangThaiPhieu(p), false) + (h.trangThai === 'Đã thanh lý' ? pill('Đã thanh lý', false) : '');
+  $('#kySub').textContent = `Phải đóng: ${fmtVND(Biz.tongTien(p))} • ${h.ma} kết thúc ${fmtDate(h.ngayKetThuc)} • Hạn: ${fmtDate(Biz.hanHienTai(p))}`;
+  $('#conThieu').textContent = fmtVND(thieu);
+  $('#nganHang').value = cd.nganHang; $('#stk').value = cd.soTaiKhoan; $('#chuTk').value = cd.chuTaiKhoan;
+  $('#noiDung').value = `${n.ma} - Tien phong ${p.ky}`;                    // nội dung chuyển khoản điền sẵn
+  $('#nguoi').textContent = `Người thực hiện: ${n.hoTen} • ${n.ma}`;
+  $('#soTienHint').textContent = `Có thể thanh toán một phần, lớn hơn 0 và tối đa ${fmtVND(thieu)}.`;
+
+  // Ô tải ảnh minh chứng: chưa chọn / đã chọn (Thay ảnh, Xóa)
+  let anh = '', tenAnh = '';
+  function veUpload() {
+    $('#upload').innerHTML = anh
+      ? `<img src="${anh}" alt="Minh chứng"><div><b style="font-size:14px">${esc(tenAnh)}</b><br><small class="hint">Ảnh đã chọn</small><br>
+         <button type="button" class="btn btn-sm" id="thay" style="margin-top:10px">Thay ảnh</button> <button type="button" class="btn btn-sm" id="xoa">Xóa</button></div>`
+      : `<div class="ph"><i class="fa-regular fa-image"></i></div><div><button type="button" class="btn btn-sm" id="thay">Chọn ảnh</button><br><small class="hint">Chấp nhận tệp hình ảnh: JPG, JPEG, PNG</small></div>`;
+    $('#thay').onclick = () => $('#anh').click();
+    if ($('#xoa')) $('#xoa').onclick = () => { anh = ''; tenAnh = ''; $('#anh').value = ''; veUpload(); };
+  }
+  $('#anh').onchange = async () => { const f = $('#anh').files[0]; if (!f) return; anh = await Biz.docAnh(f); tenAnh = f.name; veUpload(); };
+  veUpload();
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); clearErrs(e.target);
+    let ok = true;
+    const raw = $('#soTien').value.trim(), soTien = parseMoney(raw);
+    if (!raw) ok = setErr('soTien', 'Không được để trống!');
+    else if (!(soTien > 0)) ok = setErr('soTien', 'Số tiền đã chuyển không hợp lệ!');
+    else if (soTien > thieu) ok = setErr('soTien', 'Số tiền đã chuyển không được lớn hơn số tiền còn phải thanh toán!');
+    if (!anh) ok = setErr('anh', 'Không được để trống!');
+    if (!ok) return;
+    // Máy chủ lưu ảnh minh chứng, tạo lần thanh toán "Chờ xác nhận" và báo cho Chủ trọ
+    if (!await API.post(`/phieu-thu/${p.id}/thanh-toan`, { soTien, anh, tenAnh })) return;
+    Flash.set('success', 'Gửi thanh toán thành công!<br>Vui lòng chờ Chủ trọ xác nhận.');
+    location.href = 'thanh-toan.html';
+  };
+</script>
+</body>
+</html>

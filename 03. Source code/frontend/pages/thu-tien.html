@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Quản lý thu tiền và công nợ – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>table.data td, table.data th { padding: 12px 7px; font-size: 13px; }</style>
+</head>
+<body>
+<main class="main">
+  <!-- UC5.1 Xem danh sách thanh toán -->
+  <div class="page-head"><h1>Quản lý thu tiền và công nợ</h1></div>
+  <div class="toolbar">
+    <div class="search ic"><i class="fa-solid fa-magnifying-glass"></i><input class="input" id="kw" placeholder="Nhập họ tên hoặc số phòng"></div>
+    <button class="btn btn-light" id="btnSearch"><i class="fa-solid fa-magnifying-glass"></i> Tìm kiếm</button>
+    <label class="filter"><span>Kỳ:</span><select id="ky"></select></label>
+    <label class="filter"><span>Trạng thái:</span>
+      <select id="tt"><option value="">Tất cả</option><option>Chưa thanh toán</option><option>Còn nợ</option><option>Đã thanh toán đủ</option></select></label>
+  </div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>STT</th><th>Họ tên</th><th>Phòng</th><th>Kỳ thanh toán</th><th>Số tiền<br>phải đóng</th><th>Số tiền<br>đã nhận</th><th>Số tiền<br>còn thiếu</th>
+        <th>Trạng thái<br>xác nhận</th><th>Trạng thái<br>thanh toán</th><th>Hành động</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <div class="pager"></div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'thu-tien');
+  const kys = [...new Set(DB.all('phieuThu').map(p => p.ky))].sort((a, b) => periodKey(b).localeCompare(periodKey(a)));
+  $('#ky').innerHTML = '<option value="">Tất cả</option>' + kys.map(k => `<option>${k}</option>`).join('');
+
+  function draw() {
+    const kw = normalizeVN($('#kw').value), ky = $('#ky').value, tt = $('#tt').value;
+    const rows = DB.all('phieuThu').filter(p => {
+      const h = Biz.hopDong(p.hopDongId);
+      const text = normalizeVN(Biz.nguoiThue(h.nguoiThueId).hoTen + ' ' + Biz.soPhong(h.phongId));
+      return (!kw || text.includes(kw)) && (!ky || p.ky === ky) && (!tt || Biz.trangThaiPhieu(p) === tt);
+    }).sort((a, b) => periodKey(b.ky).localeCompare(periodKey(a.ky)) || a.id - b.id);
+    renderTable($('#tb'), rows, (p, stt) => {
+      const h = Biz.hopDong(p.hopDongId), n = Biz.nguoiThue(h.nguoiThueId);
+      const thieu = Biz.conThieu(p), xn = Biz.trangThaiXacNhan(p), tttt = Biz.trangThaiPhieu(p);
+      return `<tr><td>${stt}</td><td class="nowrap">${n.hoTen}</td><td>${Biz.soPhong(h.phongId)}</td>
+        <td class="nowrap">${p.ky}${Biz.nhieuHopDong(n.id) ? '<br>' + h.ma : ''}</td>
+        <td class="nowrap">${fmtMoney(Biz.tongTien(p))}</td><td class="nowrap">${fmtMoney(Biz.daThu(p))}</td><td class="nowrap">${fmtMoney(thieu)}</td>
+        <td>${xn ? pill(xn, false) : '—'}</td><td>${pill(tttt, false)}</td>
+        <td class="actions">
+          <button class="icon-btn" title="Xem chi tiết" onclick="location.href='phieu-thu-chi-tiet.html?id=${p.id}'"><i class="fa-regular fa-eye"></i></button>
+          <button class="icon-btn" title="Xác nhận thanh toán" ${thieu > 0 ? '' : 'disabled'} onclick="location.href='xac-nhan-thanh-toan.html?id=${p.id}'"><i class="fa-solid fa-check"></i></button>
+          <button class="btn btn-sm" ${tttt === 'Còn nợ' ? '' : 'disabled'} onclick="location.href='gia-han-cong-no.html?id=${p.id}'">Gia hạn</button>
+        </td></tr>`;
+    }, 10, 'Không tìm thấy phiếu thu phù hợp!', '', 6);
+  }
+  $('#btnSearch').onclick = draw;
+  draw();
+  // Bộ lọc dạng danh sách thả xuống như Figma
+  customSelect($('#ky').closest('label'), 'teal');
+  customSelect($('#tt').closest('label'), 'teal');
+</script>
+</body>
+</html>

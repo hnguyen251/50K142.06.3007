@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Thanh lý hợp đồng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC4.4 Thanh lý hợp đồng -->
+  <a class="back" href="hop-dong.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1 id="title">Thanh lý hợp đồng</h1></div>
+  <form id="f" novalidate>
+    <div class="cols" style="grid-template-columns:1fr 1.3fr">
+      <div class="card" style="min-height:420px">
+        <h3>Thông tin hợp đồng</h3><div class="info" id="hdInfo" style="gap:20px"></div>
+        <h3 style="margin-top:26px">Thông tin phòng</h3><div class="info" id="phongInfo" style="grid-template-columns:1fr"></div>
+      </div>
+      <div class="card" style="min-height:420px"><h3>Thông tin thanh lý</h3>
+        <div class="grid-2">
+          <div class="field" id="wNgay"><label for="ngayTra">Ngày trả phòng<span class="req">*</span></label><input class="input" type="date" id="ngayTra" required></div>
+          <div class="field"><label for="lyDo">Lý do chuyển đi<span class="req">*</span></label><input class="input" id="lyDo" required></div>
+          <div class="field span-2" id="wTinhTrang"><label for="tinhTrang">Tình trạng phòng khi bàn giao<span class="req">*</span></label><input class="input" id="tinhTrang" required></div>
+          <div class="field"><label for="khauTru">Số tiền khấu trừ</label><div class="suffix"><input class="input" id="khauTru" value="0"><em>đ</em></div></div>
+          <div class="field"><label for="lyDoKT">Lý do khấu trừ<span class="req" id="reqKT" style="display:none">*</span></label><input class="input" id="lyDoKT"></div>
+          <div class="field"><label>Số tiền cọc hoàn</label><input class="input" id="hoan" readonly></div>
+          <div class="field"><label>Số tiền vượt cọc</label><input class="input" id="vuot" readonly></div>
+        </div>
+      </div>
+    </div>
+    <div class="actions-bar" style="margin-top:0"><a class="btn" href="hop-dong.html">Hủy</a><button class="btn btn-primary" type="submit" style="min-width:200px">Xác nhận thanh lý</button></div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'hop-dong');
+  const h = Biz.hopDong(qs('id'));
+  if (!h || !Biz.thanhLyDuoc(h)) location.href = 'hop-dong.html';
+  const n = Biz.nguoiThue(h.nguoiThueId), p = Biz.phong(h.phongId);
+  const choNhan = h.trangThai === 'Chờ nhận phòng';     // 1a: HĐ chờ nhận phòng – không có ngày trả và tình trạng bàn giao
+  moneyInput($('#khauTru'));
+
+  $('#title').textContent = 'Thanh lý hợp đồng — ' + p.soPhong;
+  $('#hdInfo').innerHTML = item('Họ tên', n.hoTen) + item('Số phòng', p.soPhong) + item('Ngày bắt đầu', fmtDate(h.ngayBatDau)) +
+    item('Ngày kết thúc', fmtDate(h.ngayKetThuc)) + item('Tiền cọc', fmtMoney(h.tienCoc)) + '<div></div>' + item('Trạng thái hợp đồng', pill(h.trangThai));
+  // HĐ Chờ nhận phòng: phòng vẫn "Trống" nhưng đang giữ chỗ cho hợp đồng; thanh lý xong thì "Trống · đã bỏ giữ phòng" (Figma UC4.4)
+  const vePhong = (tt, ghiChu) => $('#phongInfo').innerHTML = item('Trạng thái phòng',
+    pill(tt) + (ghiChu ? ` <span style="color:var(--title);font-weight:600;font-size:14px;margin-left:6px;white-space:nowrap">${ghiChu}</span>` : ''));
+  vePhong(p.trangThai, choNhan ? 'đang giữ cho hợp đồng' : '');
+  if (choNhan) { $('#wNgay').style.display = 'none'; $('#wTinhTrang').style.display = 'none'; }
+  $('#ngayTra').value = h.ngayTraDuKien && h.ngayTraDuKien <= todayISO() ? h.ngayTraDuKien : todayISO();   // mặc định ngày trả dự kiến / hôm nay
+
+  // Tự tính: tiền cọc hoàn = cọc − khấu trừ; vượt cọc = khấu trừ − cọc
+  function tinh() {
+    const kt = parseMoney($('#khauTru').value) || 0;
+    $('#hoan').value = fmtMoney(Math.max(0, h.tienCoc - kt));
+    $('#vuot').value = fmtMoney(Math.max(0, kt - h.tienCoc));
+    $('#reqKT').style.display = kt > 0 ? '' : 'none';
+  }
+  $('#khauTru').addEventListener('input', tinh); tinh();
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); const f = e.target; clearErrs(f);
+    let ok = checkRequired(f);
+    const ngayTra = choNhan ? todayISO() : $('#ngayTra').value, kt = parseMoney($('#khauTru').value || '0');
+    if (!(kt >= 0)) ok = setErr('khauTru', 'Số tiền khấu trừ không hợp lệ!');
+    if (kt > 0 && !$('#lyDoKT').value.trim()) ok = setErr('lyDoKT', 'Không được để trống!');
+    if (!choNhan && ngayTra && ngayTra < h.ngayBatDau) ok = setErr('ngayTra', 'Ngày trả phòng không được nhỏ hơn ngày bắt đầu hợp đồng!');   // 5a
+    if (!ok) return;
+    // Máy chủ kiểm tra lại (6a: còn lần thanh toán chờ xác nhận thì chưa được thanh lý), rồi:
+    // lưu biên bản thanh lý, HĐ -> Đã thanh lý, phòng -> Trống, người thuê -> Đã trả phòng, người ở cùng -> Đã chuyển đi, gửi thông báo
+    const kq = await API.post(`/hop-dong/${h.id}/thanh-ly`, { ngayTra, lyDo: $('#lyDo').value.trim(), tinhTrang: choNhan ? '' : $('#tinhTrang').value.trim(),
+      khauTru: kt, lyDoKhauTru: $('#lyDoKT').value.trim() });
+    if (!kq) return;
+    const vuot = kq.vuot;
+    // ---- Màn hình kết quả (giống Figma "Kết quả thanh lý") ----
+    $('#hdInfo').querySelector('div:last-child b').innerHTML = pill('Đã thanh lý');
+    vePhong('Trống', choNhan ? 'đã bỏ giữ phòng' : '');
+    $('#phongInfo').insertAdjacentHTML('afterend', `<p class="hint" style="font-size:12px;line-height:1.6;margin:16px 0 0">
+      Người thuê: Đã trả phòng<br>Người ở cùng: Đã chuyển đi<br>Đã dừng phiếu thu mới và lịch nhắc.</p>`);
+    if (kt === 0 && !$('#lyDoKT').value.trim()) $('#lyDoKT').value = 'Không khấu trừ';
+    // Các ô giữ nguyên giá trị vừa nhập nhưng không sửa được nữa
+    $$('#f input').forEach(i => { if (!i.readOnly) { i.readOnly = true; i.style.background = '#fff'; } });
+    $('#f .actions-bar').innerHTML = '<a class="btn btn-primary" href="hop-dong.html" style="min-width:200px">Quay lại danh sách</a>';
+    await Modal.alert('success', vuot > 0 ? `Thanh lý hợp đồng thành công!<br><span style="font-size:15px;color:var(--error)">Người thuê còn thiếu ${num(vuot)} đồng so với tiền cọc. Vui lòng thu khoản này ngoài hệ thống!</span>` : 'Thanh lý hợp đồng thành công!');
+  };
+</script>
+</body>
+</html>

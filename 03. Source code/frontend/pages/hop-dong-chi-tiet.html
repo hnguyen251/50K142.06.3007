@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Chi tiết hợp đồng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <a class="back" href="hop-dong.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head" id="headDetail"><h1 id="title">Chi tiết hợp đồng</h1></div>
+  <!-- Màn hình xem bản scan (giống Figma "Mở bản scan hợp đồng giấy đã ký") -->
+  <div class="card" id="scanView" style="display:none">
+    <h2 style="font-weight:500;font-size:22px;margin:4px 0 30px" id="scanTitle"></h2>
+    <div class="scan-view"><button class="btn" id="dongScan" style="justify-content:flex-start">Đóng bản scan</button><div class="scan-paper" id="scanPaper"></div></div>
+  </div>
+  <div class="cols" id="detail">
+    <div>
+      <div class="card"><h3>Thông tin người thuê</h3><div class="info" id="ntInfo"></div></div>
+      <div class="card"><h3>Phòng thuê và chi phí</h3><div class="info" id="phiInfo"></div></div>
+      <div class="card"><h3>Thời hạn và thanh toán</h3><div class="info" id="hanInfo"></div></div>
+    </div>
+    <div>
+      <div class="card"><h3>Ảnh/bản scan hợp đồng giấy đã ký</h3>
+        <div style="display:flex;gap:18px;align-items:flex-end"><div class="scan-thumb" id="thumb"></div><button class="btn" id="moScan">Mở bản scan</button></div></div>
+      <div class="card"><h3>Người ở cùng (nếu có)</h3>
+        <table class="data plain"><thead><tr><th>STT</th><th>Họ tên</th><th>CCCD</th><th>SĐT</th></tr></thead><tbody id="oc"></tbody></table></div>
+      <div class="card"><h3>Lịch sử gia hạn</h3>
+        <table class="data plain"><thead><tr><th>STT</th><th>Ngày gia hạn</th><th>Kết thúc cũ</th><th>Kết thúc mới</th></tr></thead><tbody id="gh"></tbody></table></div>
+      <div class="card" id="noteCard" style="display:none"><h3 id="noteTitle"></h3><p id="noteText" style="margin:0;font-size:13px;color:#8A5A00"></p></div>
+      <div class="card" id="tlCard" style="display:none"><h3>Thông tin thanh lý và tiền cọc</h3><div class="info" id="tlInfo"></div></div>
+    </div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'hop-dong');
+  const h = Biz.hopDong(qs('id'));
+  if (!h) Modal.alert('error', SYS_ERR).then(() => location.href = 'hop-dong.html');   // 5b
+  const n = Biz.nguoiThue(h.nguoiThueId), so = Biz.soPhong(h.phongId);
+
+  $('#title').textContent = 'Chi tiết hợp đồng — ' + so;
+  $('#ntInfo').innerHTML = item('Họ tên', n.hoTen) + item('CCCD', n.cccd) + item('SĐT', fmtPhone(n.sdt)) + item('SĐT người liên hệ khẩn', fmtPhone(n.lienHe.sdt));
+  $('#phiInfo').innerHTML = item('Số phòng', so) + item('Giá thuê', fmtMoney(h.giaThue) + '/tháng') +
+    item('Phí wifi', fmtFee(h.phiWifi, '/tháng')) + item('Phí vệ sinh', fmtFee(h.phiVeSinh, '/tháng')) +
+    item('Tiền điện', fmtFee(h.tienDien, '/tháng')) + item('Tiền nước', fmtFee(h.tienNuoc, '/tháng'));
+  $('#hanInfo').innerHTML = item('Ngày bắt đầu', fmtDate(h.ngayBatDau)) + item('Ngày kết thúc', fmtDate(h.ngayKetThuc)) +
+    item('Ngày đến hạn', 'Ngày ' + String(h.ngayDenHan).padStart(2, '0') + ' hằng tháng') + item('Tiền cọc', fmtMoney(h.tienCoc)) +
+    item('Trạng thái hợp đồng', Biz.nhanHopDong(h).map(s => pill(s)).join('<br><span style="display:block;height:6px"></span>')) +
+    item('Ngày trả phòng dự kiến', (h.thanhLy ? fmtDate(h.thanhLy.ngayTra) : (h.ngayTraDuKien ? fmtDate(h.ngayTraDuKien) : 'Chưa ghi nhận')));   // chưa báo trả phòng
+
+  // Bản scan: ảnh tải lên khi lập hợp đồng; dữ liệu mẫu chỉ có hình minh hoạ
+  const thumbHTML = h.banScan ? `<img src="${h.banScan}" alt="Bản scan">` : `HỢP ĐỒNG<br>THUÊ PHÒNG<br><br>${so}<br>${n.hoTen}<br><br>Bản minh họa UI`;
+  $('#thumb').innerHTML = thumbHTML;
+  // Mở bản scan: ẩn phần chi tiết, hiện tờ hợp đồng; "Đóng bản scan" để quay lại
+  $('#scanTitle').textContent = 'Bản scan hợp đồng — ' + so;
+  $('#scanPaper').innerHTML = h.banScan ? `<img src="${h.banScan}" alt="Bản scan hợp đồng">`
+    : `<p style="text-align:center;margin:0;font-size:11px">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br><span style="font-size:10px">Độc lập - Tự do - Hạnh phúc</span></p>
+       <p style="text-align:center;font-size:15px;margin:18px 0">HỢP ĐỒNG THUÊ PHÒNG TRỌ</p>
+       <div>Bên cho thuê: Nhà trọ Bác Hậu<br>Bên thuê: ${n.hoTen}<br>Phòng thuê: ${so}<br>Thời hạn: ${fmtDate(h.ngayBatDau)} - ${fmtDate(h.ngayKetThuc)}<br>Tiền cọc: ${num(h.tienCoc)} đồng</div>
+       <p style="margin-top:46px">Hai bên thống nhất các điều khoản thuê, thanh toán và bàn giao theo hợp đồng đã lưu.</p>
+       <div style="margin-top:auto;margin-bottom:90px;font-size:10px">BÊN CHO THUÊ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BÊN THUÊ<br><br>Vị trí chữ ký trong bản giấy đã ký</div>`;
+  const xemScan = on => { $('#scanView').style.display = on ? '' : 'none'; $('#detail').style.display = on ? 'none' : ''; $('#headDetail').style.display = on ? 'none' : ''; };
+  $('#moScan').onclick = () => xemScan(true);
+  $('#dongScan').onclick = () => xemScan(false);
+
+  $('#oc').innerHTML = n.nguoiOCung.length ? n.nguoiOCung.map((o, i) => `<tr><td>${i + 1}</td><td>${esc(o.hoTen)}</td><td>${o.chuaCoCCCD ? 'Chưa có CCCD' : o.cccd}</td><td>${fmtPhone(o.sdt)}</td></tr>`).join('') : '';
+  $('#gh').innerHTML = h.lichSuGiaHan.map((g, i) => `<tr><td>${i + 1}</td><td>${fmtDate(g.ngay)}</td><td>${fmtDate(g.cu)}</td><td>${fmtDate(g.moi)}</td></tr>`).join('');
+
+  // Hộp ghi chú theo tình trạng hợp đồng
+  const note = (t, s) => { $('#noteCard').style.display = ''; $('#noteTitle').textContent = t; $('#noteText').textContent = s; };
+  const nh = Biz.nhanHopDong(h);
+  if (h.trangThai === 'Chờ nhận phòng') note('Hợp đồng chờ nhận phòng', `Liên kết ${n.ma} của ${n.hoTen}. ${so} giữ cho hợp đồng Chờ nhận phòng; người thuê chưa nhận phòng.`);
+  else if (h.trangThai === 'Đang hiệu lực' && h.ngayTraDuKien) note('Báo trả phòng đã ghi nhận', `Ngày trả phòng dự kiến: ${fmtDate(h.ngayTraDuKien)}. Hợp đồng vẫn Đang hiệu lực cho đến khi thanh lý; không đủ điều kiện gia hạn khi còn báo trả phòng.`);
+  else if (nh.includes('Quá hạn')) note('Hợp đồng quá hạn, chưa thanh lý', `${fmtDate(addDays(h.ngayKetThuc, 1))} · ${n.ma} vẫn Đang hiệu lực, chưa báo trả. Tổng phí tháng: ${fmtMoney(h.giaThue + h.tienDien + h.tienNuoc + h.phiWifi + h.phiVeSinh)}.`);
+
+  if (h.thanhLy) {
+    const t = h.thanhLy;
+    $('#tlCard').style.display = '';
+    $('#tlInfo').innerHTML = item('Ngày trả phòng', fmtDate(t.ngayTra)) + item('Lý do chuyển đi', esc(t.lyDo)) +
+      item('Tình trạng bàn giao', esc(t.tinhTrang) || '—') + item('Số tiền khấu trừ', fmtMoney(t.khauTru)) +
+      item('Lý do khấu trừ', esc(t.lyDoKhauTru) || '—') + item('Số tiền cọc đã hoàn', fmtMoney(t.tienCocHoan)) +
+      item('Kết quả thanh lý', t.vuotCoc > 0 ? 'Đã thanh lý · thu thiếu ngoài hệ thống' : 'Đã hoàn tất') + item('Số tiền vượt cọc', fmtMoney(t.vuotCoc || 0));
+  }
+</script>
+</body>
+</html>

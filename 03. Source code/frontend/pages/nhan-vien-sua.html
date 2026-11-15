@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Chỉnh sửa thông tin nhân viên – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC6.3 Chỉnh sửa thông tin nhân viên -->
+  <a class="back" href="nhan-vien.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Chỉnh sửa thông tin nhân viên</h1></div>
+  <form id="f" novalidate style="margin-top:40px">
+    <div class="card"><h3 style="color:var(--text)">Thông tin nhân viên</h3>
+      <div class="grid-2">
+        <div class="field"><label>Mã nhân viên (Không sửa được)</label><input class="input" id="ma" readonly></div>
+        <div class="field"><label for="hoTen">Họ tên<span class="req">*</span></label><input class="input" id="hoTen" required></div>
+        <div class="field"><label for="cccd">CCCD<span class="req">*</span></label><input class="input" id="cccd" maxlength="12" required></div>
+        <div class="field"><label for="sdt">SĐT<span class="req">*</span></label><input class="input" id="sdt" required></div>
+        <div class="field"><label for="trangThai">Trạng thái làm việc</label><select class="input" id="trangThai"><option>Đang làm việc</option><option>Đã nghỉ việc</option></select></div>
+        <div class="field"><label for="ghiChu">Ghi chú (Không bắt buộc)</label><textarea class="input" id="ghiChu"></textarea></div>
+      </div>
+    </div>
+    <div class="actions-bar"><button class="btn btn-primary" type="submit">Lưu</button><a class="btn" href="nhan-vien.html">Hủy</a></div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'nhan-vien');
+  const v = DB.find('nhanVien', qs('id'));
+  if (!v) location.href = 'nhan-vien.html';
+  $('#ma').value = v.ma; $('#hoTen').value = v.hoTen; $('#cccd').value = v.cccd; $('#sdt').value = v.sdt;
+  $('#trangThai').value = v.trangThai; $('#ghiChu').value = v.ghiChu;
+  // BR03: đã nghỉ việc thì không chuyển lại "Đang làm việc" ở chức năng này
+  if (v.trangThai === 'Đã nghỉ việc') $('#trangThai').disabled = true;
+
+  // 3b: chọn "Đã nghỉ việc" -> hỏi xác nhận ngay; Hủy thì trả về "Đang làm việc"
+  $('#trangThai').onchange = async () => {
+    if ($('#trangThai').value !== 'Đã nghỉ việc') return;
+    const ok = await Modal.confirm('Bạn có chắc chắn chuyển nhân viên này sang “Đã nghỉ việc”? Tài khoản của nhân viên sẽ bị khoá và không thể chuyển lại trạng thái “Đang làm việc” ở chức năng này!', true);
+    if (!ok) $('#trangThai').value = 'Đang làm việc';
+  };
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); clearErrs(e.target);
+    let ok = checkRequired(e.target);                                                       // 4a
+    const cccd = $('#cccd').value.trim(), sdt = digits($('#sdt').value);
+    if (cccd && !RE_CCCD.test(cccd)) ok = setErr('cccd', 'CCCD không hợp lệ!');              // 5a
+    else if (cccd && DB.all('nhanVien').some(x => x.cccd === cccd && x.id !== v.id)) ok = setErr('cccd', 'CCCD này đã tồn tại!');   // 6a
+    if (sdt && !RE_SDT.test(sdt)) ok = setErr('sdt', 'SĐT không hợp lệ!');                    // 5b
+    if (!ok) return;
+    // Chuyển "Đã nghỉ việc" thì máy chủ khoá tài khoản nhân viên
+    if (!await API.put('/nhan-vien/' + v.id, { hoTen: $('#hoTen').value.trim(), cccd, sdt, ghiChu: $('#ghiChu').value.trim(), trangThai: $('#trangThai').value })) return;
+    if (v.trangThai === 'Đã nghỉ việc') $('#trangThai').disabled = true;   // tài khoản bị khoá ở bước đăng nhập
+    Modal.alert('success', 'Cập nhật thông tin nhân viên thành công!');
+  };
+</script>
+</body>
+</html>
