@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Lập hợp đồng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC4.2 Lập hợp đồng: chọn người thuê Dự kiến thuê -> nhập thông tin hợp đồng -->
+  <a class="back" href="hop-dong.html" id="back"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Lập hợp đồng</h1></div>
+
+  <div id="step1">
+    <div class="toolbar">
+      <div class="search"><input class="input" id="kw" placeholder="Nhập họ tên, SĐT hoặc số phòng"></div>
+      <button class="btn btn-primary" id="btnSearch">Tìm kiếm</button>
+    </div>
+    <div class="result-for" id="resFor"></div>
+    <div class="table-wrap">
+      <table class="data"><thead><tr><th>STT</th><th>Họ tên</th><th>SĐT</th><th>Phòng dự kiến</th><th>Ngày dự kiến nhận phòng</th><th>Hành động</th></tr></thead><tbody id="tb"></tbody></table>
+      <div class="pager"></div>
+    </div>
+  </div>
+
+  <form id="step2" novalidate style="display:none">
+    <div class="cols l2">
+      <div class="card"><h3>Thông tin hợp đồng</h3>
+        <div class="grid-2">
+          <div class="field"><label for="giaThue">Giá thuê<span class="req">*</span></label><div class="suffix"><input class="input" id="giaThue" required><em>đ/tháng</em></div></div>
+          <div class="field"><label for="tienCoc">Tiền cọc<span class="req">*</span></label><div class="suffix"><input class="input" id="tienCoc" required><em>đ</em></div></div>
+          <div class="field"><label for="tienDien">Tiền điện<span class="req">*</span></label><div class="suffix"><input class="input" id="tienDien" required><em>đ/tháng</em></div></div>
+          <div class="field"><label for="tienNuoc">Tiền nước<span class="req">*</span></label><div class="suffix"><input class="input" id="tienNuoc" required><em>đ/tháng</em></div></div>
+          <div class="field"><label for="ngayBatDau">Ngày bắt đầu<span class="req">*</span></label><input class="input" type="date" id="ngayBatDau" required></div>
+          <div class="field"><label for="ngayKetThuc">Ngày kết thúc<span class="req">*</span></label><input class="input" type="date" id="ngayKetThuc" required></div>
+          <div class="field day-select"><label for="ngayDenHan">Ngày đến hạn thanh toán<span class="req">*</span></label>
+            <input type="hidden" id="ngayDenHan">
+            <div class="input" id="denHanBox"><span id="denHanText" style="color:var(--placeholder)">Chọn ngày</span><i class="fa-solid fa-caret-down"></i></div></div>
+          <div class="field"><label for="phiWifi">Phí wifi</label><div class="suffix"><input class="input" id="phiWifi" value="0"><em>đ/tháng</em></div></div>
+          <!-- Bảng chọn ngày 1–31 (thay cho danh sách thả xuống), mở khi bấm ô Ngày đến hạn -->
+          <div class="day-grid span-2" id="dayGrid" style="margin-top:-8px"><div class="days" id="days"></div>
+</div>
+          <div class="field"><label for="phiVeSinh">Phí vệ sinh</label><div class="suffix"><input class="input" id="phiVeSinh" value="0"><em>đ/tháng</em></div></div>
+          <div></div>
+          <div class="field span-2"><label for="scan">Ảnh/bản scan hợp đồng giấy đã ký<span class="req">*</span></label>
+            <div class="file-row"><span id="tenTep" class="hint" style="font-size:14px">Chọn ảnh/bản scan hợp đồng giấy đã ký</span><label for="scan">Chọn tệp</label></div>
+            <input type="file" id="scan" accept="image/*" hidden></div>
+        </div>
+      </div>
+      <div class="card"><h3>Thông tin người thuê</h3>
+        <div class="info" id="ntInfo"></div>
+        <h3 style="margin-top:22px;font-size:14px">Người ở cùng (nếu có)</h3>
+        <table class="data plain"><thead><tr><th>STT</th><th>Họ tên</th><th>CCCD</th><th>SĐT</th></tr></thead><tbody id="oc"></tbody></table>
+        <div class="field" style="margin-top:22px"><label for="phongId">Phòng thuê<span class="req">*</span></label><select class="input" id="phongId" required></select></div>
+      </div>
+    </div>
+    <div class="actions-bar"><a class="btn" href="hop-dong-lap.html">Hủy</a><button class="btn btn-primary" type="submit" style="min-width:120px">Lưu</button></div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'hop-dong');
+  const coHdCho = id => DB.all('hopDong').some(h => h.nguoiThueId === id && h.trangThai === 'Chờ nhận phòng');
+  // Bước 1: chỉ người Dự kiến thuê chưa có hợp đồng
+  const dsNguoi = () => DB.all('nguoiThue').filter(n => n.trangThai === 'Dự kiến thuê' && !coHdCho(n.id));
+
+  function draw() {
+    const raw = $('#kw').value.trim(), kw = normalizeVN(raw), kwSo = kw.replace(/\s/g, '');
+    $('#resFor').textContent = raw ? `Kết quả tìm kiếm cho “${raw}”` : '';
+    const rows = dsNguoi().filter(n => { const t = normalizeVN([n.hoTen, n.sdt, Biz.soPhong(n.phongId)].join(' ')); return !kw || t.includes(kw) || t.includes(kwSo); });
+    renderTable($('#tb'), rows, (n, stt) => `<tr><td>${stt}</td><td><b>${n.hoTen}</b></td><td>${fmtPhone(n.sdt)}</td><td>${Biz.soPhong(n.phongId)}</td>
+      <td>${fmtDate(n.ngayDuKienNhan)}</td><td><a class="btn btn-sm" href="?nt=${n.id}">Chọn</a></td></tr>`,
+      6, 'Không tìm thấy người thuê phù hợp!');
+  }
+
+  const nt = qs('nt') ? Biz.nguoiThue(qs('nt')) : null;
+  let scan = '';
+  if (!nt) { draw(); $('#btnSearch').onclick = draw; }
+  else {
+    // ---------- Bước 2 ----------
+    $('#step1').style.display = 'none'; $('#step2').style.display = ''; $('#back').href = 'hop-dong-lap.html';
+    ['giaThue', 'tienCoc', 'tienDien', 'tienNuoc', 'phiWifi', 'phiVeSinh'].forEach(k => moneyInput($('#' + k)));
+    $('#ntInfo').innerHTML = item('Họ tên', nt.hoTen) + item('CCCD', nt.cccd) + item('SĐT', fmtPhone(nt.sdt)) + item('SĐT người liên hệ khẩn', fmtPhone(nt.lienHe.sdt));
+    $('#oc').innerHTML = nt.nguoiOCung.filter(o => o.trangThai !== 'Đã chuyển đi').map((o, i) => `<tr><td>${i + 1}</td><td>${esc(o.hoTen)}</td><td>${o.chuaCoCCCD ? 'Chưa có CCCD' : o.cccd}</td><td>${fmtPhone(o.sdt)}</td></tr>`).join('');
+    // Ô chọn ngày đến hạn: bấm vào ô để mở bảng 1–31, chọn ngày thì đóng bảng
+    $('#days').innerHTML = Array.from({ length: 31 }, (_, i) => `<button type="button" data-d="${i + 1}">${i + 1}</button>`).join('');
+    $('#denHanBox').onclick = () => $('#dayGrid').classList.toggle('open');
+    $$('#days button').forEach(b => b.onclick = () => {
+      $('#ngayDenHan').value = b.dataset.d;
+      $('#denHanText').textContent = String(b.dataset.d).padStart(2, '0'); $('#denHanText').style.color = 'var(--text)';
+      $$('#days button').forEach(x => x.classList.toggle('on', x === b));
+      $('#dayGrid').classList.remove('open');
+    });
+
+    // Phòng hợp lệ: Trống, không có HĐ chờ nhận, không bị người khác giữ chỗ (phòng của chính người thuê thì được), đủ sức chứa
+    const soNguoi = Biz.soNguoi(nt);
+    const ds = Biz.phongHienCo().filter(p => { const g = Biz.nguoiGiuCho(p.id);
+      return p.trangThai === 'Trống' && !Biz.hdChoNhan(p.id) && (!g || g.id === nt.id) && p.sucChua >= soNguoi; });
+    $('#phongId').innerHTML = '<option value="" disabled selected hidden>Chọn phòng</option>' + ds.map(p => `<option value="${p.id}">${p.soPhong}${p.id === nt.phongId ? ' - Phòng dự kiến' : ''}</option>`).join('');
+    const napGia = () => { const p = Biz.phong($('#phongId').value); if (p) $('#giaThue').value = num(p.giaThue); };
+    $('#phongId').onchange = napGia;
+    if (ds.some(p => p.id === nt.phongId)) { $('#phongId').value = nt.phongId; napGia(); }
+    $('#ngayBatDau').value = nt.ngayDuKienNhan;          // mặc định = ngày dự kiến nhận phòng
+
+    $('#scan').onchange = async () => { const f = $('#scan').files[0]; if (!f) return; scan = await Biz.docAnh(f); $('#tenTep').textContent = f.name; $('#tenTep').style.color = 'var(--text)'; };
+
+    $('#step2').onsubmit = async e => {
+      e.preventDefault(); const f = e.target; clearErrs(f);
+      let ok = checkRequired(f);
+      const v = k => parseMoney($('#' + k).value);
+      if (!scan) ok = setErr('scan', 'Không được để trống!');
+      if (!$('#ngayDenHan').value) ok = setErr('ngayDenHan', 'Không được để trống!');
+      if ($('#giaThue').value && !(v('giaThue') > 0)) ok = setErr('giaThue', 'Giá thuê không hợp lệ!');
+      if ($('#tienCoc').value && !(v('tienCoc') >= 0)) ok = setErr('tienCoc', 'Tiền cọc không được âm.');
+      if ($('#tienDien').value && !(v('tienDien') >= 0)) ok = setErr('tienDien', 'Tiền điện không được âm.');
+      if ($('#tienNuoc').value && !(v('tienNuoc') >= 0)) ok = setErr('tienNuoc', 'Tiền nước không được âm.');
+      ['phiWifi', 'phiVeSinh'].forEach(k => { if ($('#' + k).value.trim() === '') $('#' + k).value = '0'; });
+      if (!(v('phiWifi') >= 0)) ok = setErr('phiWifi', 'Phí wifi phải là số không âm!');
+      if (!(v('phiVeSinh') >= 0)) ok = setErr('phiVeSinh', 'Phí vệ sinh phải là số không âm!');
+      const bd = $('#ngayBatDau').value, kt = $('#ngayKetThuc').value;
+      if (bd && kt && kt <= bd) ok = setErr('ngayKetThuc', 'Ngày kết thúc phải lớn hơn ngày bắt đầu!');
+      if (!ok) return;
+
+      // Máy chủ kiểm tra lại, lưu ảnh hợp đồng scan, tạo hợp đồng "Chờ nhận phòng"
+      const kq = await API.post('/hop-dong', { nguoiThueId: nt.id, phongId: Number($('#phongId').value), ngayBatDau: bd, ngayKetThuc: kt,
+        giaThue: v('giaThue'), tienDien: v('tienDien'), tienNuoc: v('tienNuoc'), phiWifi: v('phiWifi'), phiVeSinh: v('phiVeSinh'),
+        tienCoc: v('tienCoc'), ngayDenHan: Number($('#ngayDenHan').value), anhHopDong: scan, tenTep: $('#tenTep').textContent });
+      if (!kq) return;
+      // Thông báo thành công hiện ngay trên màn hình Lập hợp đồng; bấm Đóng mới về danh sách
+      await Modal.alert('success', 'Lập hợp đồng thành công!');
+      location.href = 'hop-dong.html';
+    };
+  }
+</script>
+</body>
+</html>

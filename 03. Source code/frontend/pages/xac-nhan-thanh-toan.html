@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Xác nhận thanh toán – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <style>
+    .line { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--row-line); font-size: 13px; }
+    /* Bố cục theo Figma: cột trái 2 card xếp dọc; card Minh chứng bên phải cao bằng đúng 2 card đó */
+    #layout { display: grid; grid-template-columns: 1.25fr 1fr; column-gap: 18px; align-items: stretch; }
+    #layout > .card { margin: 0; }
+    #layout > .card + .card { margin-top: 0; }
+    #cInfo { grid-column: 1; grid-row: 1; margin-bottom: 18px !important; }
+    #cPay  { grid-column: 1; grid-row: 2; }
+    #mcCol { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; }
+    #mcCol .upload { flex: 1; }
+    #henCard { grid-column: 1; grid-row: 3; margin-top: 18px !important; }
+    #layout.one { grid-template-columns: 1fr; }
+    .actions-bar.xn { margin-top: 20px; }
+    /* Thẻ từ chối hiện ngay dưới hàng nút, không dùng popup */
+    #rejectCard { display: none; margin-top: 20px; }
+    #rejectCard.show { display: block; }
+    #rejectCard h3 { color: var(--text); margin-bottom: 12px; }
+    #rejectCard .row { display: flex; gap: 12px; align-items: flex-end; }
+    #rejectCard .row .field { flex: 1; margin: 0; }
+    .ok-msg { display: block; font-size: 20px; font-weight: 700; color: #2D7580; line-height: 1.45; text-align: center; }
+  </style>
+</head>
+<body>
+<main class="main">
+  <!-- UC5.2 Xác nhận thanh toán (xác nhận / từ chối lần thanh toán người thuê gửi, hoặc ghi nhận tiền mặt) -->
+  <a class="back" href="thu-tien.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Xác nhận thanh toán</h1></div>
+  <form id="f" novalidate>
+    <div id="layout">
+      <div class="card" id="cInfo"><h3 style="color:var(--text)">Thông tin phiếu thu</h3><div class="info c3 ticket" id="info"></div></div>
+      <div class="card" id="cPay"><h3 style="color:var(--text)">Thông tin thanh toán</h3>
+        <div class="grid-2">
+          <div class="field"><label for="phuongThuc">Phương thức thanh toán<span class="req">*</span></label>
+            <select class="input" id="phuongThuc" required><option value="" disabled selected hidden>Chọn phương thức</option><option>Tiền mặt</option><option>Chuyển khoản</option></select></div>
+          <div class="field"><label for="ngay">Ngày thanh toán<span class="req">*</span></label><input class="input" type="date" id="ngay" required></div>
+          <div class="field"><label for="soTien">Số tiền thực nhận<span class="req">*</span></label><input class="input" id="soTien" placeholder="Nhập số tiền thực nhận" required></div>
+          <div class="field"><label for="nguoi">Người thực hiện giao dịch<span class="req">*</span></label><input class="input" id="nguoi" placeholder="Nhập họ tên" required></div>
+        </div>
+      </div>
+      <div class="card" id="mcCol"><h3 style="color:var(--text)">Minh chứng thanh toán</h3>
+        <div class="upload" style="justify-content:center;min-height:200px" id="mc"></div>
+        <div id="khai" style="margin-top:12px"></div></div>
+      <div class="card" id="henCard" style="display:none">
+        <h3 style="color:var(--text);font-size:14px" id="conLai"></h3>
+        <div class="grid-2">
+          <div class="field"><label for="ngayHen">Ngày hẹn trả<span class="req">*</span></label><input class="input" type="date" id="ngayHen"></div>
+          <div class="field"><label for="ghiChu">Ghi chú</label><input class="input" id="ghiChu"></div>
+        </div>
+        <p class="hint" style="font-size:12px;font-weight:600;margin:12px 0 0" id="soLan"></p>
+      </div>
+    </div>
+    <!-- Hàng nút: ngay dưới 2 cột, căn phải (mép phải nút Hủy thẳng mép card Minh chứng) -->
+    <div class="actions-bar xn">
+      <button class="btn btn-primary" type="submit">Xác nhận</button>
+      <button class="btn btn-danger" type="button" id="btnTuChoi">Từ chối</button>
+      <a class="btn" href="thu-tien.html">Hủy</a>
+    </div>
+    <!-- Bấm "Từ chối" -> thẻ này hiện ngay bên dưới (không mở popup) -->
+    <div class="card" id="rejectCard">
+      <h3>Từ chối lần thanh toán Chờ xác nhận</h3>
+      <div class="row">
+        <div class="field"><label for="lyDo">Lý do từ chối (không bắt buộc)</label><input class="input" id="lyDo" placeholder="Nhập lý do từ chối"></div>
+        <button class="btn btn-primary" type="button" id="okTuChoi">Xác nhận từ chối</button>
+        <button class="btn" type="button" id="huyTuChoi">Hủy</button>
+      </div>
+    </div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'thu-tien');
+  moneyInput($('#soTien'));
+  const p = DB.find('phieuThu', qs('id'));
+  const h = Biz.hopDong(p.hopDongId), n = Biz.nguoiThue(h.nguoiThueId);
+  const thieu = Biz.conThieu(p);
+  const cho = Biz.lanChoXacNhan(p);      // lần người thuê đã gửi, đang chờ xác nhận
+  if (thieu <= 0) location.href = 'thu-tien.html';
+
+  $('#info').innerHTML = item('Họ tên', n.hoTen) + item('Số phòng', Biz.soPhong(h.phongId)) + item('Kỳ thanh toán', p.ky) +
+    item('Số tiền phải đóng', fmtMoney(Biz.tongTien(p))) + item('Số tiền đã nhận', fmtMoney(Biz.daThu(p))) + item('Số tiền còn thiếu', fmtMoney(thieu));
+  $('#nguoi').value = cho ? cho.nguoiThucHien : n.hoTen;
+  $('#ngay').value = cho ? cho.ngay : todayISO();
+  if (cho) {
+    // Có minh chứng người thuê gửi: hiện ảnh + số tiền đã khai
+    $('#mc').innerHTML = cho.minhChung !== 'minh-hoa' ? `<img src="${cho.minhChung}" style="max-width:100%;max-height:240px">`
+      : `<div style="background:#fff;padding:18px 22px;border-radius:10px;box-shadow:var(--shadow);width:100%"><small class="hint">BIÊN NHẬN CHUYỂN KHOẢN · MINH HOẠ</small>
+         <div class="total-box" style="font-size:20px;margin:10px 0">${fmtMoney(cho.soTien)}</div><small><b>${esc(cho.nguoiThucHien)} → HOANG HAU</b><br><b>${n.ma} - Tien phong ${p.ky}</b></small></div>`;
+    $('#khai').innerHTML = `<div class="line"><span>Số tiền người thuê đã khai</span><b>${fmtMoney(cho.soTien)}</b></div><div class="line"><span>Trạng thái xác nhận</span>${pill('Chờ xác nhận', false)}</div>`;
+  } else {
+    $('#mcCol').remove(); $('#layout').classList.add('one'); $('#btnTuChoi').remove(); $('#rejectCard').remove();
+  }
+
+  // Trả một phần: hiện ô ngày hẹn trả phần còn lại
+  const motPhan = () => { const v = parseMoney($('#soTien').value); return v > 0 && v < thieu; };
+  $('#soTien').addEventListener('input', () => {
+    $('#henCard').style.display = motPhan() ? '' : 'none';
+    $('#conLai').textContent = 'Số tiền còn thiếu sau xác nhận: ' + fmtMoney(thieu - (parseMoney($('#soTien').value) || 0));
+    $('#soLan').textContent = 'Số lần đã hẹn lại ban đầu: ' + p.soLanHenLai;
+  });
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); const f = e.target; clearErrs(f);
+    let ok = checkRequired(f);                                                                   // 4a
+    const ngay = $('#ngay').value, soTien = parseMoney($('#soTien').value);
+    if (ngay && ngay > todayISO()) ok = setErr('ngay', 'Ngày thanh toán không hợp lệ!');           // 5a
+    if ($('#soTien').value && !(soTien > 0)) ok = setErr('soTien', 'Số tiền thực nhận không hợp lệ!');   // 6a
+    else if (soTien > thieu) ok = setErr('soTien', 'Số tiền thực nhận không được lớn hơn số tiền còn thiếu!');   // 6b
+    if (motPhan()) {
+      const hen = $('#ngayHen').value;
+      if (!hen) ok = setErr('ngayHen', 'Không được để trống!');
+      else if (hen <= todayISO()) ok = setErr('ngayHen', 'Ngày hẹn trả phải sau ngày hiện tại!');
+    }
+    if (!ok) return;
+
+    const motPhanLuc = motPhan();
+    // Máy chủ: xác nhận lần đang chờ (hoặc ghi lần thanh toán mới), cập nhật phiếu thu, ghi hẹn trả nếu trả một phần, báo người thuê
+    const kq = await API.post(`/phieu-thu/${p.id}/xac-nhan`, { soTien, ngay, phuongThuc: $('#phuongThuc').value, nguoiThucHien: $('#nguoi').value.trim(),
+      ngayHen: motPhanLuc ? $('#ngayHen').value : null, ghiChu: $('#ghiChu').value.trim() });
+    if (!kq) return;
+    // Trả một phần: thông báo phần còn thiếu đã chuyển vào công nợ (Figma 2860:8325)
+    if (kq.motPhan) await Modal.alert('success', '<span class="ok-msg">Đã ghi nhận thanh toán.<br>Số tiền còn thiếu đã được ghi nhận vào công nợ!</span>');
+    else await Modal.alert('success', 'Xác nhận thanh toán thành công!');
+    location.href = 'thu-tien.html';
+  };
+
+  // Từ chối lần thanh toán đang chờ (lý do không bắt buộc): mở thẻ ngay dưới hàng nút
+  if (cho) {
+    $('#btnTuChoi').onclick = () => { $('#rejectCard').classList.add('show'); $('#lyDo').focus(); };
+    $('#huyTuChoi').onclick = () => { $('#rejectCard').classList.remove('show'); $('#lyDo').value = ''; };
+    $('#okTuChoi').onclick = async () => {
+      if (!await API.post(`/lan-thanh-toan/${cho.id}/tu-choi`, { lyDo: $('#lyDo').value.trim() })) return;
+      await Modal.alert('success', 'Từ chối thanh toán thành công!');
+      location.href = 'thu-tien.html';
+    };
+  }
+</script>
+</body>
+</html>

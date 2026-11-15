@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Xem thông tin người thuê – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <a class="back" href="nguoi-thue.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Xem thông tin người thuê</h1></div>
+  <div style="max-width:1000px">
+    <div class="card" style="padding:12px 18px" id="maBar"></div>
+    <!-- Hai khung cao bằng nhau; người thuê Dự kiến thuê có thêm phần dự kiến ngay trong khung Thông tin người thuê -->
+    <div class="cols" style="align-items:stretch">
+      <div class="card"><h3 style="color:var(--text)">Thông tin người thuê</h3><div class="info c3 thang-hang" id="ntInfo"></div>
+        <div id="dkPart" style="display:none"><hr class="soft-hr"><div class="info c3 thang-hang" id="dkInfo"></div></div></div>
+      <div class="card"><h3 style="color:var(--text)">Người liên hệ khẩn cấp</h3><div class="info c3 thang-hang" id="lhInfo"></div></div>
+    </div>
+    <div class="card"><h3 style="color:var(--text)">Lịch sử thuê</h3>
+      <div class="table-wrap"><table class="data"><thead><tr><th>STT</th><th>Số phòng</th><th>Ngày bắt đầu</th><th>Ngày kết thúc</th><th>Ngày trả phòng</th><th>Lý do chuyển đi</th></tr></thead><tbody id="ls"></tbody></table></div>
+    </div>
+    <div class="card"><h3 style="color:var(--text)">Người ở cùng</h3>
+      <div class="table-wrap"><table class="data"><thead><tr><th>STT</th><th>Họ tên</th><th>CCCD</th><th>SĐT</th><th>Trạng thái</th><th>Ngày chuyển đi</th></tr></thead><tbody id="oc"></tbody></table></div>
+    </div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'nguoi-thue');
+  const n = Biz.nguoiThue(qs('id'));
+  if (!n) Modal.alert('error', SYS_ERR).then(() => location.href = 'nguoi-thue.html');   // 5a
+
+  $('#maBar').innerHTML = `<span class="hint" style="font-size:13px">Mã người thuê: ${n.ma}</span> &nbsp; ${pill(n.trangThai)}`;
+  $('#ntInfo').innerHTML = item('Họ tên', n.hoTen) + item('CCCD', n.cccd) + item('Số điện thoại', fmtPhone(n.sdt));
+  $('#lhInfo').innerHTML = item('Họ tên', n.lienHe.hoTen) + item('SĐT', fmtPhone(n.lienHe.sdt)) + item('Quan hệ', n.lienHe.quanHe);
+  if (n.trangThai === 'Dự kiến thuê') {
+    $('#dkPart').style.display = '';
+    $('#dkInfo').innerHTML = item('Phòng dự kiến', Biz.soPhong(n.phongId)) + item('Ngày dự kiến nhận phòng', fmtDate(n.ngayDuKienNhan)) + item('Ghi chú', esc(n.ghiChu) || '—');
+  }
+  // Lịch sử thuê lấy từ các hợp đồng của người thuê (mới nhất trước)
+  const hds = Biz.hdCuaNguoi(n.id);
+  $('#ls').innerHTML = hds.length ? hds.map((h, i) => `<tr><td>${i + 1}</td><td><b>${Biz.soPhong(h.phongId)}</b></td>
+    <td>${h.trangThai === 'Chờ nhận phòng' ? '' : fmtDate(h.ngayBatDau)}</td><td>${h.trangThai === 'Chờ nhận phòng' ? '' : fmtDate(h.ngayKetThuc)}</td>
+    <td>${h.thanhLy ? fmtDate(h.thanhLy.ngayTra) : (h.trangThai === 'Chờ nhận phòng' ? '' : '—')}</td><td>${h.thanhLy ? esc(h.thanhLy.lyDo) : (h.trangThai === 'Chờ nhận phòng' ? '' : '—')}</td></tr>`).join('')
+    : (n.trangThai === 'Dự kiến thuê' ? `<tr><td>1</td><td>${Biz.soPhong(n.phongId)}</td><td></td><td></td><td></td><td></td></tr>` : '<tr><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>');
+  $('#oc').innerHTML = n.nguoiOCung.length ? n.nguoiOCung.map((o, i) => `<tr><td>${i + 1}</td><td><b>${esc(o.hoTen)}</b></td>
+    <td>${o.chuaCoCCCD ? 'Chưa có CCCD' : o.cccd}</td><td>${fmtPhone(o.sdt)}</td><td>${pill(o.trangThai, false)}</td><td>${fmtDate(o.ngayChuyenDi)}</td></tr>`).join('')
+    : '<tr><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>';
+</script>
+</body>
+</html>

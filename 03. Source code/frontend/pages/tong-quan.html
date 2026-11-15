@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Tổng quan – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC0 – Tổng quan (trang chủ của Chủ trọ) -->
+  <div class="page-head"><h1>Tổng quan</h1></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="cols l2">
+    <div class="card">
+      <div class="card-head"><h3>Việc cần xử lý</h3><a href="#" id="allTasks">Xem tất cả</a></div>
+      <div id="tasks"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Tình trạng phòng</h3></div>
+      <div class="bar" id="bar"></div>
+      <div class="legend" id="legend"></div>
+      <div class="room-grid" id="roomGrid"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Thanh toán gần đây</h3><a href="thu-tien.html">Xem tất cả</a></div>
+    <div class="table-wrap" style="border:0">
+      <table class="data">
+        <thead><tr><th>Phòng</th><th>Người thuê</th><th>Kỳ thanh toán</th><th>Số tiền</th><th>Ngày thanh toán</th><th>Trạng thái</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'tong-quan');
+  const today = todayISO();
+  const phong = Biz.phongHienCo();
+  const dem = tt => phong.filter(p => p.trangThai === tt).length;
+  const phieu = DB.all('phieuThu');
+
+  // ---- 4 thẻ số liệu ----
+  const thang = today.slice(0, 7);
+  let doanhThu = 0;
+  phieu.forEach(p => p.lanThanhToan.forEach(l => { if (l.trangThai === 'Đã xác nhận' && l.ngay.startsWith(thang)) doanhThu += l.soTien; }));
+  const no = phieu.filter(p => Biz.conThieu(p) > 0);
+  const phongNo = new Set(no.map(p => Biz.hopDong(p.hopDongId).phongId)).size;
+  const sapHet = DB.all('hopDong').filter(h => h.trangThai === 'Đang hiệu lực' && daysBetween(today, h.ngayKetThuc) >= 0 && daysBetween(today, h.ngayKetThuc) <= 30);
+  const kpi = (label, icon, bg, color, val, sub) => `<div class="kpi"><div class="top">${label}<i class="fa-solid ${icon}" style="background:${bg};color:${color}"></i></div><div class="val">${val}</div><small>${sub}</small></div>`;
+  $('#kpis').innerHTML =
+    kpi('Tổng số phòng', 'fa-house', '#DCF2F4', '#40A6B7', phong.length, `${dem('Đang ở')} đang ở · ${dem('Trống')} trống · ${dem('Sắp trống')} sắp trống`) +
+    kpi('Doanh thu tháng ' + Number(thang.slice(5)), 'fa-money-bill', '#DDF5EA', '#2DB376', fmtMoney(doanhThu),
+      `Đã thu ${phieu.filter(p => Biz.trangThaiPhieu(p) === 'Đã thanh toán đủ').length}/${phieu.length} phiếu thu`) +
+    kpi('Công nợ chưa thu', 'fa-triangle-exclamation', '#FFDADA', '#D32F32', fmtMoney(no.reduce((s, p) => s + Biz.conThieu(p), 0)), `${phongNo} phòng chưa thanh toán`) +
+    kpi('Hợp đồng sắp hết hạn', 'fa-file-lines', '#FFF1C2', '#C79100', sapHet.length, 'Trong 30 ngày tới');
+
+  // ---- Việc cần xử lý ----
+  const tasks = [];
+  const task = (icon, bg, color, title, sub, st, href) => tasks.push(`<a class="task" href="${href}"><span class="ti" style="background:${bg};color:${color}"><i class="fa-solid ${icon}"></i></span>
+    <div><b style="color:var(--text)">${title}</b><small>${sub}</small></div>${pill(st, false)}</a>`);
+  DB.all('hopDong').forEach(h => {
+    const nh = Biz.nhanHopDong(h), n = Biz.nguoiThue(h.nguoiThueId), so = Biz.soPhong(h.phongId);
+    if (nh[1]) task('fa-file-lines', '#FFF1C2', '#C79100', `Hợp đồng ${so} – ${n.hoTen} ${nh[1] === 'Quá hạn' ? 'đã quá hạn' : 'sắp hết hạn'}`, `Hết hạn ngày ${fmtDate(h.ngayKetThuc)} · gia hạn hoặc thanh lý`, nh[1], `hop-dong-chi-tiet.html?id=${h.id}`);
+    if (h.trangThai === 'Chờ nhận phòng') task('fa-right-to-bracket', '#EDE7FB', '#6A4FC0', `${so} – ${n.hoTen} nhận phòng ngày ${fmtDate(h.ngayBatDau)}`, 'Bàn giao phòng và chốt chỉ số điện nước', 'Chờ nhận phòng', `phong-trang-thai.html?id=${h.phongId}`);
+  });
+  phieu.forEach(p => {
+    const h = Biz.hopDong(p.hopDongId), n = Biz.nguoiThue(h.nguoiThueId), so = Biz.soPhong(h.phongId), cho = Biz.lanChoXacNhan(p);
+    if (cho) task('fa-circle-check', '#E3F2FD', '#1E78C8', `${so} – ${n.hoTen} thanh toán ${fmtMoney(cho.soTien)}`, 'Người thuê đã gửi thanh toán, chờ chủ trọ xác nhận', 'Chờ xác nhận', `xac-nhan-thanh-toan.html?id=${p.id}`);
+    else if (Biz.conThieu(p) > 0 && Biz.hanHienTai(p) < today) task('fa-money-bill', '#FFDADA', '#D32F32', `${so} – ${n.hoTen} chưa thanh toán tháng ${Number(p.ky.slice(0, 2))}`, `${p.ngayHenTra ? 'Hẹn trả' : 'Hạn'} ngày ${fmtDate(Biz.hanHienTai(p))}`, 'Quá hạn', `phieu-thu-chi-tiet.html?id=${p.id}`);
+  });
+  const veTasks = all => $('#tasks').innerHTML = tasks.length ? (all ? tasks : tasks.slice(0, 4)).join('') : '<p class="hint">Không có việc cần xử lý.</p>';
+  veTasks(false);
+  $('#allTasks').onclick = e => { e.preventDefault(); veTasks(true); $('#allTasks').style.display = 'none'; };
+
+  // ---- Tình trạng phòng ----
+  const o = dem('Đang ở'), s = dem('Sắp trống'), t = dem('Trống');
+  $('#bar').innerHTML = `<span style="width:${o / phong.length * 100}%;background:#3A9DAD"></span><span style="width:${s / phong.length * 100}%;background:#F2B705"></span>`;
+  $('#legend').innerHTML = `<span><i style="background:#3A9DAD"></i>Đang ở <b>${o}</b></span><span><i style="background:#F2B705"></i>Sắp trống <b>${s}</b></span><span><i style="background:#C9D3D5"></i>Trống <b>${t}</b></span>`;
+  let g = '';
+  [1, 2, 3, 4].forEach(tg => {
+    g += `<span>Tầng ${tg}</span>`;
+    phong.filter(p => p.soPhong.startsWith('P.' + tg)).forEach(p => {
+      g += `<a class="${{ 'Đang ở': 'o', 'Sắp trống': 's', 'Trống': 't' }[p.trangThai]}" href="phong-chi-tiet.html?id=${p.id}" title="${p.trangThai}">${p.soPhong.slice(2)}</a>`;
+    });
+  });
+  $('#roomGrid').innerHTML = g;
+
+  // ---- Thanh toán gần đây ----
+  const ds = [];
+  phieu.forEach(p => p.lanThanhToan.filter(l => l.trangThai !== 'Đã từ chối').forEach(l => ds.push({ p, l })));
+  ds.sort((a, b) => (b.l.ngay + b.l.gio).localeCompare(a.l.ngay + a.l.gio));
+  const tt = { 'Đã xác nhận': 'Đã thanh toán', 'Chờ xác nhận': 'Chờ xác nhận' };
+  $('#recent').innerHTML = ds.slice(0, 4).map(({ p, l }) => {
+    const h = Biz.hopDong(p.hopDongId);
+    return `<tr><td><b>${Biz.soPhong(h.phongId)}</b></td><td>${Biz.nguoiThue(h.nguoiThueId).hoTen}</td><td>Tháng ${p.ky}</td>
+      <td>${fmtMoney(l.soTien)}</td><td>${fmtDate(l.ngay)}</td><td>${l.trangThai === 'Chờ xác nhận' ? '<span class="pill blue">Chờ xác nhận</span>' : pill(tt[l.trangThai], false)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">Chưa có thanh toán</td></tr>';
+</script>
+</body>
+</html>

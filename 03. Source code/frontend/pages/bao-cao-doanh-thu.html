@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Xem doanh thu theo tháng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC7.1 Xem doanh thu theo tháng -->
+  <div class="page-head"><h1>Xem doanh thu theo tháng</h1></div>
+  <div class="card">
+    <h3 style="color:var(--text);font-size:14px">Chọn kỳ báo cáo</h3>
+    <div style="display:flex;gap:16px;align-items:flex-end">
+      <div class="field" style="width:220px"><label for="thang">Tháng</label><select class="input" id="thang" data-list="narrow"></select></div>
+      <div class="field" style="width:220px"><label for="nam">Năm</label><select class="input" id="nam"></select></div>
+      <button class="btn btn-light" id="xem" style="height:44px">Xem báo cáo</button>
+    </div>
+    <!-- Ghi chú chỉ hiện khi mới mở màn hình; bấm "Xem báo cáo" thì ẩn (theo Figma) -->
+    <p id="ghiChuKy" style="text-align:center;font-size:12px;color:#6B8E88;margin:18px 0 2px">Chỉ chọn được tháng hiện tại và các tháng đã qua.</p>
+  </div>
+  <div class="placeholder-box" id="ph">Chọn tháng, năm rồi nhấn “Xem báo cáo” để xem doanh thu.</div>
+  <div id="kq" style="display:none">
+    <div class="total-card"><b id="tongLabel"></b><div class="total-box" id="tong"></div></div>
+    <div class="table-wrap">
+      <table class="data dt-table"><thead><tr><th>STT</th><th>Người thuê</th><th>Phòng</th><th>Ngày thanh toán</th><th>Số tiền</th><th>Phương thức thanh toán</th></tr></thead><tbody id="tb"></tbody></table>
+      <div class="pager"></div>
+    </div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'bao-cao-doanh-thu');
+  const now = new Date(), namNay = now.getFullYear(), thangNay = now.getMonth() + 1;
+  $('#nam').innerHTML = [namNay, namNay - 1, namNay - 2].map(y => `<option value="${y}">Năm ${y}</option>`).join('');
+  // Tháng chưa diễn ra thì bị khoá (BR: chỉ chọn tháng hiện tại và các tháng đã qua)
+  function napThang() {
+    const y = Number($('#nam').value), cur = $('#thang').value || thangNay;
+    $('#thang').innerHTML = Array.from({ length: 12 }, (_, i) => {
+      const tuongLai = y === namNay && i + 1 > thangNay;
+      return `<option value="${i + 1}" ${tuongLai ? 'disabled' : ''}>Tháng ${i + 1}${tuongLai ? ' (chưa diễn ra)' : ''}</option>`;
+    }).join('');
+    $('#thang').value = y === namNay && cur > thangNay ? thangNay : cur;
+  }
+  $('#nam').onchange = napThang; napThang();
+
+  $('#xem').onclick = () => {
+    const ky = $('#nam').value + '-' + String($('#thang').value).padStart(2, '0');
+    // Doanh thu = các lần thanh toán ĐÃ XÁC NHẬN có ngày thanh toán thuộc tháng (không tính chờ xác nhận, tiền cọc)
+    const rows = [];
+    DB.all('phieuThu').forEach(p => p.lanThanhToan.forEach(l => { if (l.trangThai === 'Đã xác nhận' && l.ngay.startsWith(ky)) rows.push({ p, l }); }));
+    // Sắp xếp theo tên người thuê (chữ cuối của họ tên) như Figma: A, D, F, G
+    const ten = x => { const h = Biz.hopDong(x.p.hopDongId), t = Biz.nguoiThue(h.nguoiThueId).hoTen.trim().split(/\s+/); return t[t.length - 1] + ' ' + t.join(' '); };
+    rows.sort((a, b) => ten(a).localeCompare(ten(b), 'vi') || a.l.ngay.localeCompare(b.l.ngay));
+    const tong = rows.reduce((s, x) => s + x.l.soTien, 0);
+    $('#ph').style.display = 'none'; $('#kq').style.display = ''; $('#ghiChuKy').style.display = 'none';
+    $('#tongLabel').textContent = `Tổng doanh thu tháng ${ky.slice(5)}/${ky.slice(0, 4)}`;
+    $('#tong').textContent = fmtMoney(tong);
+    renderTable($('#tb'), rows, ({ p, l }, stt) => { const h = Biz.hopDong(p.hopDongId);
+      return `<tr><td>${stt}</td><td><b>${Biz.nguoiThue(h.nguoiThueId).hoTen}</b></td><td><b>${Biz.soPhong(h.phongId)}</b></td><td>${fmtDate(l.ngay)}</td><td>${fmtMoney(l.soTien)}</td><td>${l.phuongThuc}</td></tr>`; },
+      6, 'Không có khoản thu đã xác nhận trong tháng được chọn.', '<br>Chờ xác nhận và tiền cọc không được tính vào doanh thu.', 10, true);   // luôn hiện thanh phân trang như Figma
+  };
+</script>
+</body>
+</html>

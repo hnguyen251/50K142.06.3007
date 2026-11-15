@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Gia hạn công nợ – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC5.3 Gia hạn công nợ -->
+  <a class="back" href="thu-tien.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Gia hạn công nợ</h1></div>
+  <form id="f" novalidate>
+    <div class="card"><h3 style="color:var(--text)">Thông tin phiếu thu</h3><div class="info c3 ticket" id="info"></div></div>
+    <div class="card"><h3 style="color:var(--text)">Thông tin gia hạn</h3>
+      <div class="grid-2">
+        <div class="field"><label for="ngayMoi">Ngày hẹn trả mới<span class="req">*</span></label><input class="input" type="date" id="ngayMoi" required></div>
+        <div class="field"><label for="lyDo">Lý do xin hẹn lại<span class="req">*</span></label><input class="input" id="lyDo" placeholder="Nhập lý do xin hẹn lại" required></div>
+      </div>
+    </div>
+    <div class="actions-bar" id="gia-han-actions"><button class="btn btn-primary" type="submit">Lưu</button><a class="btn" href="thu-tien.html">Hủy</a></div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'thu-tien');
+  const p = DB.find('phieuThu', qs('id'));
+  const h = Biz.hopDong(p.hopDongId), n = Biz.nguoiThue(h.nguoiThueId);
+  const MAX_HEN = 2;   // khoản nợ được hẹn lại tối đa 2 lần
+
+  const ve = () => $('#info').innerHTML = item('Họ tên', n.hoTen) + item('Số phòng', Biz.soPhong(h.phongId)) + item('Kỳ thanh toán', p.ky) +
+    item('Số tiền còn thiếu', fmtMoney(Biz.conThieu(p))) + item('Ngày hẹn trả hiện tại', fmtDate(Biz.hanHienTai(p))) + item('Số lần đã hẹn lại', p.soLanHenLai);
+  ve();
+  const quaGioiHan = () => Modal.alert('error', 'Khoản nợ đã hẹn lại tối đa 2 lần. Nếu đã quá ngày hẹn trả mà chưa thanh toán, vui lòng thanh lý hợp đồng!');
+  if (p.soLanHenLai >= MAX_HEN) quaGioiHan();
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); clearErrs(e.target);
+    if (p.soLanHenLai >= MAX_HEN) return quaGioiHan();
+    if (!checkRequired(e.target)) return;                                                 // 5a
+    const moi = $('#ngayMoi').value;
+    if (moi <= Biz.hanHienTai(p) || moi <= todayISO()) return setErr('ngayMoi', 'Ngày hẹn trả mới phải sau ngày hẹn trả hiện tại và ngày hiện tại!');   // 6a
+    // Máy chủ: lưu lịch sử hẹn trả, tăng số lần hẹn lại, gửi thông báo ngày hẹn mới cho người thuê (BR19)
+    if (!await API.post(`/phieu-thu/${p.id}/gia-han`, { ngayMoi: moi, lyDo: $('#lyDo').value.trim() })) return;
+    ve();
+    Modal.alert('success', 'Gia hạn công nợ thành công!');
+  };
+</script>
+</body>
+</html>

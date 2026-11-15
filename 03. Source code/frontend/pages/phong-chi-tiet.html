@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Chi tiết phòng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <a class="back" href="phong.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1>Chi tiết phòng</h1></div>
+  <div class="card" style="max-width:940px;padding:28px 34px">
+    <div class="info" id="info" style="gap:22px 40px"></div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'phong');
+  const p = Biz.phong(qs('id'));
+  if (!p || p.daXoa) Modal.alert('error', SYS_ERR).then(() => location.href = 'phong.html');   // 5a
+  else $('#info').innerHTML = item('Số phòng', p.soPhong) + item('Loại phòng', esc(p.loaiPhong)) +
+    item('Diện tích', p.dienTich + ' m²') + item('Giá thuê', fmtMoneyRoom(p.giaThue)) +
+    item('Sức chứa tối đa', p.sucChua + ' người') + item('Trạng thái', pill(p.trangThai)) +
+    `<div class="span-2">${item('Ghi chú', esc(p.ghiChu) || '—')}</div>`;
+</script>
+</body>
+</html>

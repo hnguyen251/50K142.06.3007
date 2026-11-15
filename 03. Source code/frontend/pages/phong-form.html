@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Thông tin phòng – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC2.3 Tạo thông tin phòng (không có ?id) và UC2.4 Chỉnh sửa thông tin phòng (?id=...) -->
+  <a class="back" href="phong.html"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</a>
+  <div class="page-head"><h1 id="title">Tạo thông tin phòng</h1></div>
+  <form id="f" novalidate style="max-width:940px">
+    <div class="card" style="padding:28px 34px">
+      <div class="grid-2">
+        <div class="field"><label for="soPhong">Số phòng<span class="req">*</span></label><input class="input" id="soPhong" placeholder="Nhập số phòng:" required></div>
+        <div class="field"><label for="loaiPhong">Loại phòng<span class="req">*</span></label><input class="input" id="loaiPhong" placeholder="Nhập loại phòng:" required></div>
+        <div class="field"><label for="dienTich">Diện tích<span class="req">*</span></label><input class="input" id="dienTich" placeholder="Nhập diện tích (m²):" required></div>
+        <div class="field"><label for="giaThue">Giá thuê<span class="req">*</span></label><input class="input" id="giaThue" placeholder="Nhập giá thuê (VNĐ):" required></div>
+        <div class="field"><label for="sucChua">Sức chứa tối đa<span class="req">*</span></label><input class="input" id="sucChua" placeholder="Nhập sức chứa tối đa:" required></div>
+        <div class="field"><label for="ghiChu">Ghi chú</label><input class="input" id="ghiChu" placeholder="Nhập ghi chú (Không bắt buộc):"></div>
+      </div>
+    </div>
+    <div class="actions-bar">
+      <button class="btn btn-light" type="submit">Lưu</button>
+      <a class="btn" href="phong.html">Hủy</a>
+    </div>
+  </form>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO']);
+  renderLayout(user, 'phong');
+  moneyInput($('#giaThue'));
+
+  const sua = qs('id') ? Biz.phong(qs('id')) : null;   // null = tạo mới
+  if (sua) {
+    $('#title').textContent = 'Chỉnh sửa thông tin phòng';
+    $('#soPhong').value = sua.soPhong; $('#loaiPhong').value = sua.loaiPhong; $('#dienTich').value = sua.dienTich;
+    $('#giaThue').value = num(sua.giaThue); $('#sucChua').value = sua.sucChua; $('#ghiChu').value = sua.ghiChu;
+  }
+
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); clearErrs(e.target);
+    if (!checkRequired(e.target)) return;                                   // 4a
+    const soPhong = $('#soPhong').value.trim();
+    const dienTich = Number($('#dienTich').value.replace(',', '.'));
+    const giaThue = parseMoney($('#giaThue').value);
+    const sucChua = Number($('#sucChua').value);
+    let ok = true;
+    if (!(dienTich > 0)) ok = setErr('dienTich', 'Diện tích không hợp lệ!');            // 5a
+    if (!(giaThue > 0)) ok = setErr('giaThue', 'Giá thuê không hợp lệ!');               // 5b
+    if (!Number.isInteger(sucChua) || sucChua <= 0) ok = setErr('sucChua', 'Sức chứa tối đa không hợp lệ!');   // 5c
+    // 6a: số phòng không trùng (không phân biệt hoa/thường, dấu)
+    if (Biz.phongHienCo().some(p => normalizeVN(p.soPhong) === normalizeVN(soPhong) && (!sua || p.id !== sua.id))) ok = setErr('soPhong', 'Phòng này đã tồn tại!');
+    // UC2.4 7a: sức chứa không nhỏ hơn số người đang ở
+    if (ok && sua && sucChua < Biz.soNguoiO(sua.id)) ok = setErr('sucChua', 'Sức chứa tối đa không được nhỏ hơn số người đang ở!');
+    if (!ok) return;
+
+    const data = { soPhong, loaiPhong: $('#loaiPhong').value.trim(), dienTich, giaThue, sucChua, ghiChu: $('#ghiChu').value.trim() };
+    if (sua) {
+      if (!await API.put('/phong/' + sua.id, data)) return;                 // máy chủ kiểm tra lại & lưu vào CSDL
+      Modal.alert('success', 'Cập nhật thông tin phòng thành công!');
+    } else {
+      if (!await API.post('/phong', data)) return;                         // phòng mới luôn "Trống"
+      Flash.set('success', 'Tạo thông tin phòng thành công!');
+      location.href = 'phong.html';
+    }
+  };
+</script>
+</body>
+</html>

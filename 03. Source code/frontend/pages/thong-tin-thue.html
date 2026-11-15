@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Xem thông tin thuê của mình – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC9 – Người thuê xem thông tin thuê của chính mình (chỉ xem) -->
+  <div class="page-head" style="margin-bottom:40px"><h1>Xem thông tin thuê của mình</h1></div>
+  <div class="tabs" id="tabs">
+    <button class="active" data-v="no">Khoản còn phải thanh toán</button><button data-v="phong">Phòng thuê</button>
+    <button data-v="hd">Hợp đồng</button><button data-v="ls">Lịch sử thanh toán</button>
+  </div>
+
+  <section id="no">
+    <div class="table-wrap"><table class="data"><thead><tr><th>STT</th><th>Kỳ thanh toán</th><th>Số tiền còn thiếu</th><th>Hạn thanh toán</th><th>Trạng thái thanh toán</th><th>Thao tác</th></tr></thead><tbody id="tbNo"></tbody></table><div class="pager"></div></div>
+  </section>
+  <section id="phong" style="display:none">
+    <div class="card"><h3 style="color:var(--text)">Thông tin phòng thuê</h3>
+      <div class="grid-2" style="margin-top:22px">
+        <div class="field"><label>Số phòng</label><input class="input" id="soPhong" readonly></div>
+        <div class="field"><label>Loại phòng</label><input class="input" id="loaiPhong" readonly></div>
+        <div class="field span-2"><label>Ghi chú của phòng</label><textarea class="input" id="ghiChuPhong" readonly style="height:80px"></textarea></div>
+      </div></div>
+  </section>
+  <section id="hd" style="display:none">
+    <div class="card"><div class="card-head"><h3 style="color:var(--text);font-size:18px" id="hdTitle"></h3><span id="hdPill"></span></div>
+      <div class="grid-2" id="hdInfo"></div></div>
+  </section>
+  <section id="ls" style="display:none">
+    <div class="card" style="padding:0;overflow:hidden"><h3 style="color:var(--text);padding:22px 24px 10px">Lịch sử thanh toán</h3>
+      <div class="table-wrap" style="border:0;border-radius:0"><table class="data"><thead><tr><th>STT</th><th>Kỳ thanh toán</th><th>Ngày thanh toán</th><th>Số tiền</th><th>Phương thức</th><th>Trạng thái xác nhận</th></tr></thead><tbody id="tbLs"></tbody></table><div class="pager"></div></div></div>
+  </section>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['NGUOI_THUE']);
+  renderLayout(user, 'thong-tin-thue');
+  const n = Biz.nguoiThue(user.nguoiThueId);              // chỉ dữ liệu của chính người đăng nhập
+  const hds = Biz.hdCuaNguoi(n.id);
+  const hdMoi = hds[0];
+  const phieu = DB.all('phieuThu').filter(p => hds.some(h => h.id === p.hopDongId));
+  const kyHD = p => `<b>${p.ky}<br>${Biz.hopDong(p.hopDongId).ma}</b>`;
+  const ro = v => `<input class="input" value="${v}" readonly>`;
+
+  // Tab 1: các kỳ chưa trả đủ (kể cả của hợp đồng đã thanh lý); hạn = ngày hẹn trả nếu có
+  const conNo = phieu.filter(p => Biz.conThieu(p) > 0).sort((a, b) => periodKey(b.ky).localeCompare(periodKey(a.ky)));
+  renderTable($('#tbNo'), conNo, (p, stt) => {
+    const h = Biz.hopDong(p.hopDongId), cho = Biz.lanChoXacNhan(p);
+    const sub = p.ngayHenTra ? 'Ngày hẹn trả hiện tại' : (h.thanhLy ? 'HĐ thanh lý ' + fmtDate(h.thanhLy.ngayTra) : '');
+    return `<tr><td>${stt}</td><td>${kyHD(p)}</td><td><b>${fmtVND(Biz.conThieu(p))}</b></td>
+      <td>${fmtDate(Biz.hanHienTai(p))}${sub ? `<span class="sub">${sub}</span>` : ''}</td><td>${pill(Biz.trangThaiPhieu(p), false)}</td>
+      <td>${cho ? pill('Chờ xác nhận', false) : `<a class="btn btn-sm btn-primary" href="thanh-toan-gui.html?id=${p.id}">Thanh toán</a>`}</td></tr>`;
+  }, 6, 'Bạn không còn khoản phải thanh toán');
+
+  // Tab 2: phòng thuê
+  const p = Biz.phong(hdMoi ? hdMoi.phongId : n.phongId);
+  $('#soPhong').value = p.soPhong; $('#loaiPhong').value = p.loaiPhong; $('#ghiChuPhong').value = p.ghiChu || '—';
+
+  // Tab 3: hợp đồng gần nhất
+  if (hdMoi) {
+    $('#hdTitle').textContent = `${hdMoi.ma} · ${Biz.soPhong(hdMoi.phongId)} · Hợp đồng ${hdMoi.trangThai === 'Đã thanh lý' ? 'gần nhất' : 'hiện tại'}`;
+    $('#hdPill').innerHTML = `<span class="pill orange">${Biz.nhanHopDong(hdMoi).join(' • ')}</span>`;
+    const tong = hdMoi.giaThue + hdMoi.phiWifi + hdMoi.phiVeSinh + hdMoi.tienDien + hdMoi.tienNuoc;
+    const f = (k, v) => `<div class="field"><label>${k}</label>${ro(v)}</div>`;
+    $('#hdInfo').innerHTML = f('Giá thuê / tháng', fmtVND(hdMoi.giaThue)) + f('Phí wifi / tháng', fmtVND(hdMoi.phiWifi)) +
+      f('Phí vệ sinh / tháng', fmtVND(hdMoi.phiVeSinh)) + f('Tiền điện / tháng', fmtVND(hdMoi.tienDien)) +
+      f('Tiền nước / tháng', fmtVND(hdMoi.tienNuoc)) + f('Tổng khoản thu / tháng', fmtVND(tong)) +
+      f('Ngày bắt đầu', fmtDate(hdMoi.ngayBatDau)) + f('Ngày kết thúc', fmtDate(hdMoi.ngayKetThuc));
+  } else $('#hdTitle').textContent = 'Bạn chưa có hợp đồng.';
+
+  // Tab 4: lịch sử thanh toán, mới nhất trước, hiện lý do từ chối
+  const ls = [];
+  phieu.forEach(pt => pt.lanThanhToan.forEach(l => ls.push({ l, pt })));
+  ls.sort((a, b) => (b.l.ngay + b.l.gio).localeCompare(a.l.ngay + a.l.gio));
+  renderTable($('#tbLs'), ls, ({ l, pt }, stt) => `<tr><td>${stt}</td><td>${kyHD(pt)}</td><td>${fmtDate(l.ngay)}<span class="sub">${l.gio || ''}</span></td>
+    <td>${fmtVND(l.soTien)}</td><td>${l.phuongThuc}</td>
+    <td>${pill(l.trangThai, false)}${l.lyDoTuChoi ? `<span class="sub" style="color:var(--error)">Lý do: ${esc(l.lyDoTuChoi)}</span>` : ''}</td></tr>`,
+    6, 'Chưa có lần thanh toán nào', '', 5);
+
+  $$('#tabs button').forEach(b => b.onclick = () => {
+    $$('#tabs button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    ['no', 'phong', 'hd', 'ls'].forEach(k => $('#' + k).style.display = k === b.dataset.v ? '' : 'none');
+  });
+</script>
+</body>
+</html>

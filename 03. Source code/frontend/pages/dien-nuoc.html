@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Ghi nhận chỉ số điện, nước – Nhà trọ Bác Hậu</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<main class="main">
+  <!-- UC8.1 Ghi nhận chỉ số điện, nước (Chủ trọ và Nhân viên dùng chung) -->
+  <div class="page-head" style="margin-bottom:70px"><h1>Ghi nhận chỉ số điện, nước</h1></div>
+  <div class="table-wrap" style="max-width:1000px">
+    <table class="data">
+      <thead><tr><th>STT</th><th>Số phòng</th><th>Chỉ số điện mới nhất</th><th>Chỉ số nước mới nhất</th><th id="thTT"></th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <div class="pager"></div>
+  </div>
+</main>
+
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const user = Auth.require(['CHU_TRO', 'NHAN_VIEN']);
+  renderLayout(user, 'dien-nuoc');
+  const thang = currentPeriod();
+  $('#thTT').textContent = 'Trạng thái tháng ' + thang;
+
+  // Chỉ các phòng có hợp đồng Đang hiệu lực; bấm vào dòng để mở bản ghi tháng hiện tại
+  const rows = DB.all('hopDong').filter(h => h.trangThai === 'Đang hiệu lực').sort((a, b) => a.id - b.id).map(h => {
+    const ds = DB.all('chiSo').filter(c => c.phongId === h.phongId).sort((a, b) => periodKey(b.thang).localeCompare(periodKey(a.thang)));
+    return { h, moiNhat: ds[0], daGhi: ds.some(c => c.thang === thang) };
+  });
+  renderTable($('#tb'), rows, ({ h, moiNhat, daGhi }, stt) => `<tr class="clickable" onclick="location.href='dien-nuoc-nhap.html?phong=${h.phongId}'">
+    <td>${stt}</td><td><b>${Biz.soPhong(h.phongId)}</b></td>
+    <td>${moiNhat ? moiNhat.dienMoi + ' kWh' : '—'}</td><td>${moiNhat ? moiNhat.nuocMoi + ' m³' : '—'}</td>
+    <td>${pill(daGhi ? 'Đã ghi' : 'Chưa ghi', false)}</td></tr>`, 5, 'Không có phòng có hợp đồng đang hiệu lực');
+</script>
+</body>
+</html>
